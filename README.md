@@ -16,7 +16,6 @@ This repository is designed so you can:
 At a high level, the stack includes:
 
 - `ob1-db`: PostgreSQL 16 + pgvector, the shared durable memory store
-- `ob1-rest`: PostgREST API layer over OB1 schemas
 - `ob1-mcp-orchestrator`, `ob1-mcp-agentN`: per-agent OB1 MCP services pinned to one schema each
 - `searxng`: internal web search service used by agents
 - `openclaw-orchestrator`: control-plane agent for fleet management
@@ -96,7 +95,6 @@ Defaults follow deterministic patterns:
 - gateway ports are odd numbers: orchestrator starts at `18789`, each new worker increments by `+2`
 - bridge port = gateway port + 1
 - chromium CDP is internal-only on container port `9223` (no default host publish)
-- OB1 REST defaults to `3100`
 - OB1 MCP services are internal-only by default and do not require host port publishing
 - OB1 PostgreSQL host exposure defaults to `5433`
 
@@ -166,7 +164,6 @@ cp .env.example .env
 
 Then edit `.env` and set at minimum:
 - `POSTGRES_PASSWORD`
-- `PGRST_JWT_SECRET`
 - `DATA_ROOT`
 - `COMPOSE_REPO_HOST_PATH` (use `.` when running compose from this repo; set an absolute host path on remote mounts)
 - `DOCKER_GID` (the group ID owning `/var/run/docker.sock` on your host)
@@ -299,9 +296,6 @@ Important variables from `.env.example`:
   - `POSTGRES_PASSWORD`
   - `POSTGRES_DB`
   - `OB1_DB_PORT`
-- PostgREST
-  - `PGRST_JWT_SECRET`
-  - `OB1_REST_PORT`
 - OB1 MCP / embeddings
   - `ORCHESTRATOR_OB1_MCP_ACCESS_KEY`
   - `AGENT1_OB1_MCP_ACCESS_KEY`
@@ -372,10 +366,9 @@ node scripts/add-agent.mjs --name <agent-name> --browser false
   - adds `openclaw-<name>` service
   - adds `chromium-<name>` service if browser enabled
   - adds orchestrator mount for new agent config
-  - appends new schema to PostgREST schema list
   - regenerates `openclaw-nginx` env wiring for gateway and bridge ports
 - renders `configs/<name>/openclaw.json` from template
-- updates `ob1/init.sql` with schema creation/grants
+- updates `ob1/init.sql` with schema creation
 - appends new env variables to `.env.example` and `.env` (if present), including `<AGENT>_OB1_MCP_ACCESS_KEY`
 - regenerates `nginx/nginx.conf.template` route/upstream blocks for all discovered OpenClaw services (gateway + `sandbox-<name>` bridge routes)
 
@@ -518,7 +511,6 @@ docker compose logs -f openclaw-orchestrator
 docker compose logs -f openclaw-agent1
 docker compose logs -f chromium-agent1
 docker compose logs -f ob1-db
-docker compose logs -f ob1-rest
 ```
 
 Check running containers:
@@ -542,7 +534,6 @@ Fix:
 
 Check:
 - schema exists in DB (`create_ob1_schema('<schema>')` applied)
-- schema is listed in `PGRST_DB_SCHEMAS`
 - worker `OB1_MCP_URL` points to the matching `ob1-mcp-<name>` service
 - worker `OB1_MCP_ACCESS_KEY` matches the key configured for that MCP service
 - the matching `ob1-mcp-<name>` container is healthy/running
@@ -554,13 +545,6 @@ Check:
 - chromium sidecar is running
 - worker `BROWSER_CDP_URL` points to `http://chromium-<name>:9223`
 - relevant ports are not blocked/conflicted
-
-## PostgREST auth/access issues
-
-Check:
-- `PGRST_JWT_SECRET` set and consistent
-- DB is healthy and reachable from `ob1-rest`
-- grants exist for target schemas in `ob1/init.sql`
 
 ## Security notes
 

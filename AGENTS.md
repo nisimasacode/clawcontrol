@@ -7,14 +7,13 @@ This file provides guidance to WARP (warp.dev) when working with code in this re
 `ClawControl` is a Docker Compose stack that runs a fleet of **OpenClaw** AI agents sharing a single **OB1** (Open Brain) PostgreSQL+pgvector memory database. The topology is:
 
 - **ob1-db** — PostgreSQL 16 + pgvector; the shared vector memory store
-- **ob1-rest** — PostgREST; REST API over the OB1 database
 - **openclaw-orchestrator** — the managing agent; no browser, has Docker socket + read/write access to all other agents' configs and the compose stack
 - **openclaw-agentN + chromium-agentN** — worker agents; each has a dedicated Chromium sidecar for browser automation via CDP
 
 ## Setup
 
 ```bash
-cp .env.example .env   # fill in POSTGRES_PASSWORD, PGRST_JWT_SECRET, DATA_ROOT, gateway tokens, and at least one model API key
+cp .env.example .env   # fill in POSTGRES_PASSWORD, DATA_ROOT, gateway tokens, and at least one model API key
 docker compose up -d
 ```
 
@@ -54,8 +53,6 @@ Each agent gets its own PostgreSQL schema (named after it, with `-` replaced by 
 - `thoughts` table — text + `vector(1536)` embedding + `metadata` JSONB + `content_fingerprint` for deduplication
 - `match_thoughts(query_embedding, threshold, count, filter)` — cosine-similarity semantic search via HNSW index
 - `upsert_thought(content, payload)` — insert-or-update with SHA-256 fingerprint deduplication
-
-PostgREST exposes all agent schemas via REST at `OB1_REST_PORT` (default 3100). When a new agent is added, its schema must be added to `PGRST_DB_SCHEMAS` in `docker-compose.yml` (done automatically by `add-agent.mjs`).
 
 ### Seed config pattern
 

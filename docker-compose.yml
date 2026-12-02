@@ -56,28 +56,6 @@ services:
       - agent-net
 
   # ───────────────────────────────────────────────────────────────────────────
-  #  OB1 — PostgREST (REST API for the OB1 database)
-  # ───────────────────────────────────────────────────────────────────────────
-  ob1-rest:
-    image: postgrest/postgrest:v14.8
-    container_name: ob1-rest
-    restart: unless-stopped
-    depends_on:
-      ob1-db:
-        condition: service_healthy
-    environment:
-      PGRST_DB_URI: "postgres://${POSTGRES_USER:-ob1}:${POSTGRES_PASSWORD}@ob1-db:5432/${POSTGRES_DB:-openbrain}"
-      PGRST_DB_SCHEMAS: "public,orchestrator,agent1,agent2"
-      PGRST_DB_ANON_ROLE: "${POSTGRES_USER:-ob1}"
-      PGRST_DB_MAX_ROWS: 1000
-      PGRST_JWT_SECRET: "${PGRST_JWT_SECRET:-}"
-      PGRST_DB_EXTRA_SEARCH_PATH: "public"
-    ports:
-      - "${OB1_REST_PORT:-3100}:3000"
-    networks:
-      - agent-net
-
-  # ───────────────────────────────────────────────────────────────────────────
   #  OB1 — Per-agent MCP servers (schema-pinned memory tools over MCP)
   # ───────────────────────────────────────────────────────────────────────────
   ob1-mcp-orchestrator:
@@ -225,7 +203,6 @@ services:
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       # OB1 connection info (available inside the container)
       OB1_DB_URL: "postgres://${POSTGRES_USER:-ob1}:${POSTGRES_PASSWORD}@ob1-db:5432/${POSTGRES_DB:-openbrain}"
-      OB1_REST_URL: "http://ob1-rest:3000"
       OB1_SCHEMA: orchestrator
       OB1_MCP_URL: "http://ob1-mcp-orchestrator:8000"
       OB1_MCP_ACCESS_KEY: ${ORCHESTRATOR_OB1_MCP_ACCESS_KEY:-}
@@ -301,7 +278,6 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       OB1_DB_URL: "postgres://${POSTGRES_USER:-ob1}:${POSTGRES_PASSWORD}@ob1-db:5432/${POSTGRES_DB:-openbrain}"
-      OB1_REST_URL: "http://ob1-rest:3000"
       OB1_SCHEMA: agent1
       OB1_MCP_URL: "http://ob1-mcp-agent1:8000"
       OB1_MCP_ACCESS_KEY: ${AGENT1_OB1_MCP_ACCESS_KEY:-}
@@ -374,7 +350,6 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       OB1_DB_URL: "postgres://${POSTGRES_USER:-ob1}:${POSTGRES_PASSWORD}@ob1-db:5432/${POSTGRES_DB:-openbrain}"
-      OB1_REST_URL: "http://ob1-rest:3000"
       OB1_SCHEMA: agent2
       OB1_MCP_URL: "http://ob1-mcp-agent2:8000"
       OB1_MCP_ACCESS_KEY: ${AGENT2_OB1_MCP_ACCESS_KEY:-}

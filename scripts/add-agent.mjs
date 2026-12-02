@@ -8,13 +8,12 @@
  * What it does:
  *   1. Adds ob1-mcp-<name>, openclaw-<name> (+ optional chromium-<name>) to docker-compose.yml
  *   2. Adds orchestrator volume mount for the new agent's config
- *   3. Updates PostgREST PGRST_DB_SCHEMAS
- *   4. Updates ob1/init.sql with the new schema + grants
- *   5. Renders configs/<name>/openclaw.json from template
- *   6. Optionally seeds configs/<name>/auth-profiles.json from a source file
- *   7. Appends env vars to .env.example (and .env if present)
- *   8. Regenerates nginx gateway routing template/config wiring
- *   9. Prints SQL to create the schema in a running database
+ *   3. Updates ob1/init.sql with the new schema
+ *   4. Renders configs/<name>/openclaw.json from template
+ *   5. Optionally seeds configs/<name>/auth-profiles.json from a source file
+ *   6. Appends env vars to .env.example (and .env if present)
+ *   7. Regenerates nginx gateway routing template/config wiring
+ *   8. Prints SQL to create the schema in a running database
  *
  * Zero dependencies — runs on any Node.js 18+.
  */
@@ -204,7 +203,6 @@ ${browserEnabled ? `      - ${browserNetwork}\n` : ""}    depends_on:
       ANTHROPIC_API_KEY: \${ANTHROPIC_API_KEY:-}
       OPENROUTER_API_KEY: \${OPENROUTER_API_KEY:-}
       OB1_DB_URL: "postgres://\${POSTGRES_USER:-ob1}:\${POSTGRES_PASSWORD}@ob1-db:5432/\${POSTGRES_DB:-openbrain}"
-      OB1_REST_URL: "http://ob1-rest:3000"
       OB1_SCHEMA: ${schema}
       OB1_MCP_URL: "http://ob1-mcp-${name}:8000"
       OB1_MCP_ACCESS_KEY: \${${envPrefix}_OB1_MCP_ACCESS_KEY:-}
@@ -290,19 +288,7 @@ if (browserEnabled) {
   }
 }
 
-// ── 3. Update PostgREST PGRST_DB_SCHEMAS ────────────────────────────────────
-compose = compose.replace(
-
-  /(PGRST_DB_SCHEMAS:\s*")(.*?)"/,
-  (_, prefix, existingSchemas) => {
-    const schemas = existingSchemas
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-    if (!schemas.includes(schema)) schemas.push(schema);
-    return `${prefix}${schemas.join(",")}"`;
-  }
-);
+// ── 3. Write docker-compose.yml ────────────────────────────────────────────────────────────
 
 writeFileSync(COMPOSE, compose);
 console.log(`✓ docker-compose.yml updated`);
@@ -336,7 +322,7 @@ if (shouldSeedAuthProfiles) {
   }
 }
 
-// ── 4. Update ob1/init.sql — add schema creation + grants ───────────────────
+// ── 4. Update ob1/init.sql — add schema creation ───────────────────
 if (existsSync(INIT_SQL)) {
   let sql = readFileSync(INIT_SQL, "utf-8");
 
@@ -347,29 +333,6 @@ if (existsSync(INIT_SQL)) {
       "-- Also set up the public schema",
       `${schemaCall}\n\n-- Also set up the public schema`
     );
-  }
-
-  // Add grants for the new schema
-  const grantUsage = `GRANT USAGE ON SCHEMA public, orchestrator, agent1, agent2`;
-  if (sql.includes(grantUsage) && !sql.includes(`, ${schema} TO anon`)) {
-    // Add new schema to all GRANT lines
-    sql = sql.replace(
-      new RegExp(`(GRANT USAGE ON SCHEMA [^;]+)(\\s+TO anon)`, "g"),
-      `$1, ${schema}$2`
-    );
-    sql = sql.replace(
-      new RegExp(`(GRANT SELECT.*IN SCHEMA )(?!.*${schema})`, "g"),
-      ""
-    );
-    // Append the new schema grant
-    const lastGrant = sql.match(/GRANT SELECT.*IN SCHEMA\s+\w+\s+TO anon;/g);
-    if (lastGrant) {
-      const after = lastGrant[lastGrant.length - 1];
-      sql = sql.replace(
-        after,
-        `${after}\nGRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA ${schema.padEnd(14)} TO anon;`
-      );
-    }
   }
 
   writeFileSync(INIT_SQL, sql);
